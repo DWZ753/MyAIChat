@@ -177,8 +177,8 @@ system_prompt = f"""
 """
 
 # 自定义双方头像
-icon = {"user": "🤪", 
-        "assistant": "😎"}
+icon = {"user": "😊", 
+        "assistant": "😸"}
 
 # 展示聊天信息
 st.text(f"{st.session_state.current_session if st.session_state.current_session else "新对话"}")
@@ -186,7 +186,7 @@ for message in st.session_state.messages:
     st.chat_message(message["role"], avatar=icon[message["role"]]).write(message["content"])
 
 # 消息输入框
-prompt = st.chat_input("请输入你的问题：")
+prompt = st.chat_input(f"给 {st.session_state.nick_name} 发送消息")
 if prompt:
     # 如果当前没有会话，生成新会话名
     if not st.session_state.current_session:

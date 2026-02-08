@@ -4,6 +4,9 @@ from openai import OpenAI
 from datetime import datetime
 import json
 
+# 新会话标识
+if_new_session = True
+
 # 创建OpenAI客户端
 client = OpenAI(
     api_key=os.environ.get('DEEPSEEK_API_KEY'),
@@ -86,6 +89,50 @@ def delete_session(session_name):
                 st.session_state.current_session = None
     except Exception as e:
         st.error(f"删除会话失败：{e}")
+
+# 显示聊天信息函数
+def show_chat():
+    # 展示聊天信息
+    st.text(f"{st.session_state.current_session if st.session_state.current_session else "新对话"}")
+    for message in st.session_state.messages:
+        st.chat_message(message["role"]).write(message["content"])
+
+    # 消息输入框
+    prompt = st.chat_input(f"给 {st.session_state.nick_name} 发送消息")
+    if prompt:
+        # 如果当前没有会话，生成新会话名
+        if not st.session_state.current_session:
+            st.session_state.current_session = generate_session_name()
+
+        # 显示用户消息
+        st.chat_message("user").write(prompt)
+
+        # 保存用户输入的提示词
+        st.session_state.messages.append({"role": "user", "content": prompt})
+
+        # 调用OpenAI API
+        response = client.chat.completions.create(
+        model="deepseek-chat",
+        messages=[
+            {"role": "system", "content": system_prompt},
+            # 添加之前的聊天记录
+            *st.session_state.messages
+        ],
+        stream=True
+        )
+
+        # 创建一个空的Streamlit组件，用于显示大模型响应的结果
+        response_message = st.empty()
+        # 流式输出
+        full_content = ""
+        for chunk in response:
+            if chunk.choices[0].delta.content:
+                content = chunk.choices[0].delta.content
+                full_content += content
+                response_message.chat_message("assistant").write(full_content)
+
+        # 保存大模型响应的结果
+        st.session_state.messages.append({"role": "assistant", "content": full_content})
 
 # 大标题
 # st.title("MyAIChat")
@@ -178,50 +225,12 @@ with col2:
     with center_placeholder.container():
         # 创建占位符
         st.markdown("<br>" * 6, unsafe_allow_html=True)
-        # 展示聊天信息
-        st.text(f"{st.session_state.current_session if st.session_state.current_session else "新对话"}")
-        for message in st.session_state.messages:
-            st.chat_message(message["role"]).write(message["content"])
 
-        # 消息输入框
-        prompt = st.chat_input(f"给 {st.session_state.nick_name} 发送消息")
-        if prompt:
-            # 如果当前没有会话，生成新会话名
-            if not st.session_state.current_session:
-                st.session_state.current_session = generate_session_name()
+        show_chat()
+        
+        # 保存会话
+        save_session()
+        
 
-            # 显示用户消息
-            st.chat_message("user").write(prompt)
 
-            # 保存用户输入的提示词
-            st.session_state.messages.append({"role": "user", "content": prompt})
 
-            # 调用OpenAI API
-            response = client.chat.completions.create(
-            model="deepseek-chat",
-            messages=[
-                {"role": "system", "content": system_prompt},
-                # 添加之前的聊天记录
-                *st.session_state.messages
-            ],
-            stream=True
-            )
-
-            # 创建一个空的Streamlit组件，用于显示大模型响应的结果
-            response_message = st.empty()
-            # 流式输出
-            full_content = ""
-            for chunk in response:
-                if chunk.choices[0].delta.content:
-                    content = chunk.choices[0].delta.content
-                    full_content += content
-                    response_message.chat_message("assistant").write(full_content)
-
-            # 保存大模型响应的结果
-            st.session_state.messages.append({"role": "assistant", "content": full_content})
-
-            # 保存会话
-            save_session()
-
-            # 刷新页面
-            st.rerun()
